@@ -76,6 +76,9 @@ const state = {
   aiLoadingNodeId: null,
   gestureLocked: false,
   groupRailCollapsed: false,
+  groupManageMode: false,
+  toolbarToolsCollapsed: false,
+  dockCollapsed: false,
   groupDraftCover: null,
   lastRemoteSnapshot: "",
   auth: {
@@ -91,6 +94,8 @@ const state = {
 };
 
 const canvasWrapper = document.getElementById("canvas-wrapper");
+const toolbar = document.querySelector(".toolbar");
+const leftSidebar = document.querySelector(".left-sidebar");
 const canvas = document.getElementById("canvas");
 const selectionMarquee = document.getElementById("selection-marquee");
 const svg = document.getElementById("connections-svg");
@@ -140,6 +145,8 @@ const groupRail = document.getElementById("group-rail");
 const groupRailBody = document.getElementById("group-rail-body");
 const groupRootBtn = document.getElementById("group-root-btn");
 const groupRailToggleBtn = document.getElementById("group-rail-toggle");
+const toolbarCenterToggleBtn = document.getElementById("toolbar-center-toggle");
+const sidebarDockToggleBtn = document.getElementById("sidebar-dock-toggle");
 
 const groupModalOverlay = document.getElementById("group-modal-overlay");
 const groupDropZone = document.getElementById("group-drop-zone");
@@ -151,6 +158,9 @@ const groupCoverBrowseBtn = document.getElementById("group-cover-browse");
 const groupModalCloseBtn = document.getElementById("group-modal-close");
 const groupCancelBtn = document.getElementById("group-cancel");
 const groupConfirmBtn = document.getElementById("group-confirm");
+const groupUploadProgress = document.getElementById("group-upload-progress");
+const groupUploadProgressFill = document.getElementById("group-upload-progress-fill");
+const groupUploadProgressText = document.getElementById("group-upload-progress-text");
 
 const selectionToolbar = document.getElementById("selection-toolbar");
 const selectionCountEl = document.getElementById("selection-count");
@@ -514,6 +524,18 @@ function setUploadProgress(progress = 0, label = "") {
 
 function resetUploadProgress() {
   setUploadProgress(0, "");
+}
+
+function setGroupUploadProgress(progress = 0, label = "") {
+  if (!groupUploadProgress || !groupUploadProgressFill || !groupUploadProgressText) return;
+  const safeProgress = clamp(Number(progress) || 0, 0, 100);
+  groupUploadProgress.hidden = safeProgress <= 0 && !label;
+  groupUploadProgressFill.style.width = `${safeProgress}%`;
+  groupUploadProgressText.textContent = label || `Đang tạo Group ${Math.round(safeProgress)}%`;
+}
+
+function resetGroupUploadProgress() {
+  setGroupUploadProgress(0, "");
 }
 
 function setAiToolbarStatus(status, detail = "") {
@@ -1555,6 +1577,21 @@ function openGroup(groupId) {
   setCurrentGroup(groupId);
 }
 
+function deleteGroup(groupId) {
+  const group = getGroupById(groupId, currentStyle);
+  if (!group) return;
+  if (!confirm(`Xóa group "${group.title || "Group"}"?`)) return;
+
+  commitMutation(() => {
+    const style = styleState(currentStyle);
+    style.groups = style.groups.filter((item) => item.id !== groupId);
+    if (style.currentGroupId === groupId) {
+      style.currentGroupId = null;
+    }
+    state.selectedIds.clear();
+  });
+}
+
 function releaseGroupDraftCover() {
   if (state.groupDraftCover?.objectUrl) {
     URL.revokeObjectURL(state.groupDraftCover.objectUrl);
@@ -1572,6 +1609,7 @@ function renderGroupDraftCover() {
 function resetGroupModal() {
   releaseGroupDraftCover();
   renderGroupDraftCover();
+  resetGroupUploadProgress();
   if (groupTitleInput) groupTitleInput.value = "";
   if (groupCreatorInput) groupCreatorInput.value = getCurrentAuthName();
   if (groupCoverInput) groupCoverInput.value = "";
@@ -1620,10 +1658,15 @@ async function createGroup() {
     groupConfirmBtn.disabled = true;
     groupConfirmBtn.textContent = "\u0110ang t\u1ea1o group...";
   }
+  setGroupUploadProgress(0, "Đang tạo Group 0%");
 
   try {
     const creator = normalizeText(groupCreatorInput?.value) || getCurrentAuthName();
-    const coverSrc = await uploadPendingImage(state.groupDraftCover);
+    const coverSrc = await uploadPendingImageWithProgress(state.groupDraftCover, (fraction) => {
+      const overall = clamp((Number(fraction) || 0) * 100, 0, 100);
+      setGroupUploadProgress(overall, `Đang tạo Group ${Math.round(overall)}%`);
+    });
+    setGroupUploadProgress(100, "Đang tạo Group 100%");
     const rootNode = normalizeNode(
       {
         id: uid(),
@@ -1668,6 +1711,7 @@ async function createGroup() {
     console.error(error);
     alert(`Kh\u00f4ng t\u1ea1o \u0111\u01b0\u1ee3c group.\n${error.message || "L\u1ed7i kh\u00f4ng x\u00e1c \u0111\u1ecbnh."}`);
   } finally {
+    resetGroupUploadProgress();
     if (groupConfirmBtn) {
       groupConfirmBtn.disabled = false;
       groupConfirmBtn.textContent = confirmLabel;
@@ -1684,8 +1728,27 @@ function renderGroups() {
   if (groupRailToggleBtn) {
     groupRailToggleBtn.textContent = state.groupRailCollapsed ? "❯" : "❮";
   }
-  groupRootBtn.classList.toggle("active", !style.currentGroupId);
+  groupRootBtn.textContent = state.groupManageMode
+    ? `Xong (${groups.length + 1})`
+    : `Quản lý Group (${groups.length + 1})`;
+  groupRootBtn.classList.toggle("active", state.groupManageMode);
   groupRailBody.innerHTML = "";
+
+  const rootCoverSrc = style.nodes[0]?.src || groups[0]?.coverSrc || "";
+  const rootCard = document.createElement("div");
+  rootCard.className = `group-card${!style.currentGroupId ? " active" : ""}`;
+  rootCard.innerHTML = `
+    ${rootCoverSrc ? `<img class="group-cover" src="${escapeHtml(rootCoverSrc)}" alt="Đơn Nam" />` : `<div class="group-cover"></div>`}
+    <div class="group-card-body">
+      <div class="group-card-title">Đơn Nam</div>
+      <div class="group-card-meta">Group gốc</div>
+      <div class="group-card-actions">
+        <button class="btn-tool group-open-btn" type="button">${!style.currentGroupId ? "Đang mở" : "Mở"}</button>
+      </div>
+    </div>
+  `;
+  rootCard.querySelector(".group-open-btn").addEventListener("click", openRootBoard);
+  groupRailBody.appendChild(rootCard);
 
   if (!groups.length) {
     const empty = document.createElement("div");
@@ -1705,17 +1768,65 @@ function renderGroups() {
         <div class="group-card-meta">Tạo bởi: ${escapeHtml(group.creator || getCurrentAuthName())}</div>
         <div class="group-card-actions">
           <button class="btn-tool group-open-btn" type="button">${style.currentGroupId === group.id ? "\u0110ang m\u1edf" : "M\u1edf"}</button>
+          ${state.groupManageMode ? `<button class="btn-tool group-delete-btn" type="button">Xóa</button>` : ""}
         </div>
       </div>
     `;
     card.querySelector(".group-open-btn").addEventListener("click", () => openGroup(group.id));
+    card.querySelector(".group-delete-btn")?.addEventListener("click", () => deleteGroup(group.id));
     groupRailBody.appendChild(card);
   });
 }
 
 function toggleGroupRail(forceValue = null) {
   state.groupRailCollapsed = typeof forceValue === "boolean" ? forceValue : !state.groupRailCollapsed;
+  if (state.groupRailCollapsed) {
+    state.groupManageMode = false;
+  }
   renderGroups();
+}
+
+function toggleGroupManageMode() {
+  state.groupRailCollapsed = false;
+  state.groupManageMode = !state.groupManageMode;
+  renderGroups();
+}
+
+function isCoarseLayout() {
+  return window.matchMedia("(max-width: 820px), (pointer: coarse)").matches;
+}
+
+function updatePanelToggleUI() {
+  document.body.classList.toggle("toolbar-tools-collapsed", !!state.toolbarToolsCollapsed);
+  document.body.classList.toggle("dock-collapsed", !!state.dockCollapsed);
+  leftSidebar?.classList.toggle("collapsed", !!state.dockCollapsed);
+
+  if (toolbarCenterToggleBtn) {
+    toolbarCenterToggleBtn.textContent = state.toolbarToolsCollapsed ? "▾" : "▴";
+    toolbarCenterToggleBtn.title = state.toolbarToolsCollapsed
+      ? "Mở cụm công cụ trên"
+      : "Ẩn cụm công cụ trên";
+  }
+
+  if (sidebarDockToggleBtn) {
+    const mobile = isCoarseLayout();
+    sidebarDockToggleBtn.textContent = state.dockCollapsed
+      ? (mobile ? "▴" : "❮")
+      : (mobile ? "▾" : "❯");
+    sidebarDockToggleBtn.title = state.dockCollapsed
+      ? "Mở thanh công cụ"
+      : "Ẩn thanh công cụ";
+  }
+}
+
+function toggleToolbarTools(forceValue = null) {
+  state.toolbarToolsCollapsed = typeof forceValue === "boolean" ? forceValue : !state.toolbarToolsCollapsed;
+  updatePanelToggleUI();
+}
+
+function toggleDock(forceValue = null) {
+  state.dockCollapsed = typeof forceValue === "boolean" ? forceValue : !state.dockCollapsed;
+  updatePanelToggleUI();
 }
 
 function updateGestureLockUI() {
@@ -4007,7 +4118,10 @@ function bindEvents() {
     event.stopPropagation();
     deleteCurrentStyleOption();
   });
-  groupRootBtn?.addEventListener("click", openRootBoard);
+  groupRootBtn?.addEventListener("click", toggleGroupManageMode);
+  toolbarCenterToggleBtn?.addEventListener("click", () => toggleToolbarTools());
+  sidebarDockToggleBtn?.addEventListener("click", () => toggleDock());
+  window.addEventListener("resize", updatePanelToggleUI);
 
   document.getElementById("btn-align-left").addEventListener("click", () => alignSelected("left"));
   document.getElementById("btn-align-top").addEventListener("click", () => alignSelected("top"));
@@ -4286,8 +4400,9 @@ function bindEvents() {
 
 async function initApp() {
   clearLegacyBoardStorage();
-  state.groupRailCollapsed = window.matchMedia("(max-width: 820px), (pointer: coarse)").matches;
+  state.groupRailCollapsed = isCoarseLayout();
   bindEvents();
+  updatePanelToggleUI();
   updateAuthUI();
   restoreSavedUsername();
 }

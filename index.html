@@ -46,6 +46,7 @@
         </div>
       </div>
     </div>
+    <button class="toolbar-center-toggle" id="toolbar-center-toggle" type="button" aria-label="Ẩn hiện cụm công cụ trên">▴</button>
 
     <div class="toolbar-right">
       <span class="auth-user" id="auth-user" hidden></span>
@@ -57,6 +58,7 @@
   </header>
 
   <aside class="left-sidebar">
+    <button class="sidebar-dock-toggle" id="sidebar-dock-toggle" type="button" aria-label="Ẩn hiện thanh công cụ">❯</button>
     <button class="sidebar-tool active" id="tool-hand" title="Di chuyển (H / Space)">
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
         <path d="M8 3.5V10M8 3.5C8 2.67 8.67 2 9.5 2S11 2.67 11 3.5V8M8 3.5C8 2.67 7.33 2 6.5 2S5 2.67 5 3.5V9M11 8V5.5C11 4.67 11.67 4 12.5 4S14 4.67 14 5.5V10C14 13.31 11.31 16 8 16H7C4.79 16 3 14.21 3 12V9C3 8.17 3.67 7.5 4.5 7.5S6 8.17 6 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
@@ -151,7 +153,7 @@
     <button class="group-rail-toggle" id="group-rail-toggle" type="button" aria-label="Ẩn hiện danh sách group">❮</button>
     <div class="group-rail-header">
       <div class="group-rail-title">Group</div>
-      <button class="btn-inline" id="group-root-btn" type="button">D&#7921; &#225;n ch&#237;nh</button>
+      <button class="btn-inline" id="group-root-btn" type="button">Qu&#7843;n l&#253; Group</button>
     </div>
     <div class="group-rail-body" id="group-rail-body"></div>
   </aside>
@@ -304,6 +306,12 @@
 
       <div class="modal-footer">
         <button class="btn-cancel" id="group-cancel">H&#7911;y</button>
+        <div class="upload-progress" id="group-upload-progress" hidden>
+          <div class="upload-progress-track">
+            <div class="upload-progress-fill" id="group-upload-progress-fill"></div>
+          </div>
+          <span class="upload-progress-text" id="group-upload-progress-text">&#272;ang t&#7841;o Group 0%</span>
+        </div>
         <button class="btn-confirm" id="group-confirm">T&#7841;o group</button>
       </div>
     </div>

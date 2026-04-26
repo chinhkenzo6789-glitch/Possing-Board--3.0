@@ -1,0 +1,46 @@
+{
+  "name": "posingboard-online",
+  "version": "1.0.0",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "desktop": "electron .",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "node --check script.js && node --check config.js && node --check worker/index.js && node --check electron/main.js",
+    "dist:win": "electron-builder --win nsis",
+    "pack:win": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.cino.posingboard",
+    "productName": "Posing Board",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "style.css",
+      "script.js",
+      "config.js",
+      "firebase-init.js",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^37.2.0",
+    "electron-builder": "^26.0.12",
+    "wrangler": "^4.14.0"
+  }
+}
